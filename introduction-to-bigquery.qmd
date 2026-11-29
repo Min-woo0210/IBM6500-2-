@@ -1,0 +1,262 @@
+---
+title: "Introduction to BigQuery: Course Completion and Learning Notes"
+author: "Jungmin (Min) Woo"
+date: today
+
+format:
+  html:
+    toc: true
+    toc-title: "Contents"
+    toc-depth: 3
+    number-sections: true
+    smooth-scroll: true
+    embed-resources: true
+---
+
+**Student:** Jungmin (Min) Woo  
+**Course:** IBM 6500  
+**Course completed:** Introduction to BigQuery (DataCamp, IBM 6500 classroom)
+
+# Course-Completion Evidence
+
+![DataCamp certificate: Introduction to BigQuery](images/introduction-to-bigquery-certificate.png)
+
+I completed the *Introduction to BigQuery* course in the IBM 6500 DataCamp classroom on **November 29, 2026**; the DataCamp statement of accomplishment above lists the course length as 4 hours. The course has four chapters: BigQuery Architecture and Structure; Writing Queries and Data Types; Querying Data in BigQuery; and Data Management and Optimization. The notes below follow those chapters.
+
+# Learning Notes and Key Takeaways
+
+Placeholder names used in the examples:
+
+| Placeholder | What it stands for |
+|---|---|
+| `my-project` | A Google Cloud project ID (the billing and access container) |
+| `farm_store` | A dataset (folder of tables) I would create for the CEP |
+| `clover_sales`, `clover_items`, `ga4_item_views` | Tables built from Clover exports and GA4 data |
+| `sku`, `net_sales`, `sale_date`, `quantity`, `unit_cost` | Columns in those tables |
+
+No credentials, private project IDs, or client data appear in this report.
+
+## Chapter 1: BigQuery Architecture and Structure
+
+### Main ideas
+
+BigQuery is Google Cloud's **serverless, fully managed data warehouse**. I do not set up or size servers; I write SQL and Google allocates the computing power. Its main design idea is that **storage and compute are separate**, so large tables can be scanned in parallel across many machines and I pay for what I use. It is built for **analytical (OLAP)** work: scanning and summarizing many rows. A traditional transactional database (OLTP) is built for fast reads and writes of single records, such as an order system. BigQuery stores data by **column** rather than by row, so a query reads only the columns it names.
+
+Compared with other cloud warehouses such as Snowflake and Amazon Redshift, the course points out that BigQuery needs no cluster management and fits naturally with other Google services such as GA4, Google Ads, and Looker Studio.
+
+### BigQuery terminology or procedures
+
+- **Project → dataset → table:** the hierarchy that organizes everything. A project holds datasets, a dataset holds tables and views, and a table has a **schema** (column names, data types, modes).
+- **Full table reference:** `project.dataset.table`, wrapped in backticks when it contains hyphens.
+- **Architecture components:** Dremel (query execution engine), Colossus (distributed storage), Jupiter (internal network), and Borg (resource scheduling).
+- **Pricing models:** *on-demand* (billed by the amount of data a query scans) and *capacity-based* (reserved slots, where a slot is a unit of computing power). A free tier and the BigQuery **sandbox** let me practice without a billing account.
+- **Console workflow:** open the Google Cloud console → BigQuery → Explorer panel → pick a project and dataset → open a table → check **Schema**, **Details**, and **Preview** → write a query in the editor and click **Run**.
+
+### Important SQL syntax
+
+```sql
+SELECT *
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_20210131`
+LIMIT 10;
+```
+
+### Example
+
+The query above previews ten rows of Google's public GA4 sample e-commerce dataset (`bigquery-public-data` is the project, `ga4_obfuscated_sample_ecommerce` is the dataset, and `events_20210131` is one daily table).
+
+### Explanation
+
+It shows how a table is addressed by project, dataset, and table, and it lets me inspect the schema before analyzing. Because BigQuery bills by bytes scanned, `SELECT *` is fine for a quick look at a small table but costly on a large one. The **Preview** tab in the console shows rows at no cost.
+
+### CEP application
+
+Our group's fallback plan for AO3 uses Google's public GA4 sample dataset if the client's GA4 access is not granted, so understanding this structure is the first step. For the real project, I would create one project and a `farm_store` dataset to hold Clover exports and GA4 data side by side.
+
+## Chapter 2: Writing Queries and Data Types
+
+### Main ideas
+
+BigQuery uses **GoogleSQL** (standard SQL), so the SELECT–FROM–WHERE–GROUP BY–ORDER BY logic from SQL carries over. What is new is how data gets in and how data types work. Data can be loaded by uploading a file (CSV, JSON, Parquet, Avro) in the console, loading from Google Cloud Storage, or connecting a scheduled source. BigQuery can **auto-detect the schema**, but I should always check the detected types, because a wrong type (for example, a date loaded as text) causes problems later.
+
+### BigQuery terminology or procedures
+
+- **Loading a CSV:** create a dataset → Create table → source *Upload* → file format *CSV* → schema *Auto detect* → set *Header rows to skip* to 1 → create.
+- **Core data types:** `INT64`, `FLOAT64`, `NUMERIC` (exact decimals, good for money), `BOOL`, `STRING`, `DATE`, `DATETIME`, `TIMESTAMP`, plus nested types `ARRAY` (a list in one cell), `STRUCT` (a record with named fields), and `JSON`.
+- **Column modes:** `NULLABLE`, `REQUIRED`, and `REPEATED` (an array).
+- **Converting types:** `CAST` fails on bad values; `SAFE_CAST` returns `NULL` instead.
+
+### Important SQL syntax
+
+```sql
+SELECT
+  sku,
+  SAFE_CAST(quantity AS INT64)       AS quantity,
+  PARSE_DATE('%m/%d/%Y', sale_date_text) AS sale_date,
+  SAFE_DIVIDE(net_sales, quantity)   AS avg_price
+FROM `my-project.farm_store.clover_sales`
+WHERE sale_date_text IS NOT NULL;
+```
+
+### Example
+
+The query reads a Clover sales table where dates arrived as text such as `11/15/2026`. `PARSE_DATE` converts the text to a real `DATE`, `SAFE_CAST` turns quantity into a whole number without stopping on a bad row, and `SAFE_DIVIDE` returns `NULL` instead of an error when quantity is zero.
+
+### Explanation
+
+Correct types make date filters, sorting, and math work as expected. `SAFE_CAST` and `SAFE_DIVIDE` keep one bad row from stopping the whole query, and the `NULL` rows can then be counted and reviewed instead of silently disappearing.
+
+### CEP application
+
+This matches the data wrangling step in our proposal: import raw files, tidy names, dates, and SKUs, then join. A sample Clover export is already in hand, so I can load it into BigQuery and practice cleaning dates and SKUs before the full exports arrive. Survey data from Qualtrics could also be loaded as a CSV for AO4 summaries.
+
+## Chapter 3: Querying Data in BigQuery
+
+### Main ideas
+
+This chapter is about combining and reshaping tables. A **join** matches rows from two tables on a shared key. The join type decides what happens to rows without a match. BigQuery also supports **CTEs** (`WITH`), subqueries, aggregate and **window functions**, and tools for nested data such as `UNNEST`.
+
+### BigQuery terminology or procedures
+
+- **Join types:** `INNER JOIN` (only matches), `LEFT JOIN` (all rows from the left table), `RIGHT JOIN`, `FULL OUTER JOIN` (everything from both), and `CROSS JOIN` (every combination).
+- **Nested and repeated data:** `ARRAY` columns are flattened with `UNNEST`; `STRUCT` fields are read with dot notation (`traffic_source.medium`).
+- **Wildcard tables:** `events_*` queries many daily tables at once, and `_TABLE_SUFFIX` filters them by date.
+- **Window functions:** calculate across related rows without collapsing them, using `OVER (PARTITION BY ... ORDER BY ...)`.
+
+### Important SQL syntax
+
+```sql
+-- Join and aggregate
+SELECT
+  i.sku,
+  i.category,
+  SUM(s.net_sales) AS total_sales
+FROM `my-project.farm_store.clover_sales` AS s
+LEFT JOIN `my-project.farm_store.clover_items` AS i
+  ON s.sku = i.sku
+GROUP BY i.sku, i.category
+ORDER BY total_sales DESC;
+```
+
+```sql
+-- Read a value out of GA4's repeated event_params field
+SELECT
+  event_name,
+  (SELECT value.int_value
+   FROM UNNEST(event_params)
+   WHERE key = 'ga_session_id') AS ga_session_id
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+WHERE _TABLE_SUFFIX BETWEEN '20201201' AND '20201207';
+```
+
+### Example
+
+The first query joins sales rows to the item list by SKU and totals sales per SKU. A `LEFT JOIN` keeps every sale even if the item is missing from the item list, so unmatched SKUs show up as `NULL` categories instead of vanishing. The second query pulls a session ID out of GA4's `event_params` array for one week of daily tables.
+
+### Explanation
+
+The join type is a decision about what to do with mismatches, and in our project mismatches are the point of AO1. The `UNNEST` pattern is necessary because GA4 stores event details as a list of key–value pairs inside one column rather than as separate columns.
+
+### CEP application
+
+- **AO2 (my objective):** a window function can build the ABC (Pareto) classification of SKUs:
+
+```sql
+WITH sku_sales AS (
+  SELECT sku, SUM(net_sales) AS total_sales
+  FROM `my-project.farm_store.clover_sales`
+  GROUP BY sku
+),
+ranked AS (
+  SELECT
+    sku,
+    total_sales,
+    SUM(total_sales) OVER (ORDER BY total_sales DESC)
+      / SUM(total_sales) OVER () AS cum_share
+  FROM sku_sales
+)
+SELECT
+  sku, total_sales, ROUND(cum_share, 3) AS cum_share,
+  CASE WHEN cum_share <= 0.80 THEN 'A'
+       WHEN cum_share <= 0.95 THEN 'B'
+       ELSE 'C' END AS abc_class
+FROM ranked
+ORDER BY total_sales DESC;
+```
+
+The first CTE totals sales per SKU. The second computes each SKU's running share of total sales, and the final `CASE` assigns A, B, or C. The 80% and 95% cut-offs are common starting points that I would confirm with the client.
+
+- **AO1 and AO3:** joining Clover and GA4 on the shared keys (SKU or item ID and week), and comparing paid vs. organic sessions.
+
+## Chapter 4: Data Management and Optimization
+
+### Main ideas
+
+BigQuery is not only for reading data. **DML** (Data Manipulation Language) statements change data, and design choices such as partitioning and clustering reduce cost and speed up queries. Because on-demand pricing depends on bytes scanned, **optimizing a query mostly means scanning less data**.
+
+### BigQuery terminology or procedures
+
+- **DML:** `INSERT`, `UPDATE`, `DELETE`, and `MERGE` (update matching rows and insert new ones in one statement). `UPDATE` and `DELETE` require a `WHERE` clause.
+- **Creating tables:** `CREATE TABLE ... AS SELECT` (CTAS) and `CREATE OR REPLACE TABLE`.
+- **Partitioned tables:** split a table by a date or timestamp column (or integer range) so queries that filter on it scan only the needed partitions.
+- **Clustered tables:** sort data by up to four columns so filters on them scan less.
+- **Views:** a saved query that behaves like a table; it stores no data.
+- **Cost checks:** the query editor shows the estimated bytes to be processed before running, and a *dry run* validates a query without running it. `LIMIT` does not reduce the bytes scanned on an unclustered table.
+
+### Important SQL syntax
+
+```sql
+CREATE OR REPLACE TABLE `my-project.farm_store.clover_sales_clean`
+PARTITION BY sale_date
+CLUSTER BY sku
+AS
+SELECT
+  sku,
+  sale_date,
+  SAFE_CAST(quantity AS INT64) AS quantity,
+  net_sales
+FROM `my-project.farm_store.clover_sales_raw`
+WHERE sale_date IS NOT NULL;
+```
+
+```sql
+UPDATE `my-project.farm_store.clover_items`
+SET category = 'Honey'
+WHERE sku IN ('HNY-001', 'HNY-002');
+```
+
+### Example
+
+The first statement creates a cleaned, partitioned, and clustered copy of the raw Clover sales table. The second corrects the category of two SKUs. Both use placeholder names.
+
+### Explanation
+
+I keep the raw table untouched and build the clean table from it, so the cleaning steps are repeatable and nothing is lost. Partitioning by `sale_date` means a query for one month scans only that month, and clustering by `sku` helps SKU-level analysis. The `WHERE` clause on `UPDATE` prevents accidentally changing every row.
+
+### CEP application
+
+Weekly Clover exports could be appended to one partitioned table with `INSERT` or `MERGE`, so the history grows without re-uploading everything. A saved view of weekly conversion and revenue share could feed Looker Studio dashboards for the client. Good cost habits (select only needed columns, filter on the partition column, check the estimate) keep the project within the free tier where possible.
+
+# Overall Reflection and Future Reference
+
+**1. Most useful concepts or procedures.** The most useful idea was the **project → dataset → table** structure together with the habit of checking the estimated bytes before running a query, because BigQuery bills by data scanned. Cleaning functions such as `SAFE_CAST`, `SAFE_DIVIDE`, and `PARSE_DATE`, and window functions for ranking and cumulative shares, were the most directly useful for my own CEP objective (AO2 category and SKU analytics).
+
+**2. BigQuery compared with learning SQL syntax alone.** Learning SQL syntax alone focuses on writing correct SELECT, JOIN, and GROUP BY statements against a table that is already prepared. In BigQuery I also have to think about where the data lives (project and dataset), what type each column was loaded as, how nested fields such as GA4's `event_params` are stored, and how much a query will scan and cost. Data loading, schema checks, and table design are part of the work, not a separate step.
+
+**3. Most challenging concepts or procedures.** The hardest parts were nested and repeated data (`UNNEST` and `STRUCT` fields) and choosing the right join type for what I want to learn from unmatched rows. Partitioning and clustering were also harder to picture than ordinary queries, because their benefit shows up in cost rather than in the result.
+
+**4. How BigQuery could support digital marketing analytics and the CEP.** BigQuery can hold the Clover exports, GA4 event data, and survey responses in one place so that they can be joined on shared keys. For AO1 it supports joining Clover availability data with GA4 e-commerce events; for AO2 it supports SKU-level ABC and turnover analysis; for AO3 it supports comparing paid and organic conversion, with Google's public GA4 sample dataset as a fallback; and for AO4 it can summarize survey data before the analysis in R. Saved views and scheduled queries could give the store a regular, repeatable look at sales, inventory, and web data.
+
+**5. Steps, terms, and query patterns to review again.**
+
+- Project → dataset → table references and backtick quoting
+- `SAFE_CAST`, `SAFE_DIVIDE`, and `PARSE_DATE` for cleaning
+- Join types, especially `LEFT JOIN` for finding mismatches
+- `UNNEST` and `_TABLE_SUFFIX` for GA4 export tables
+- Window functions for ranking and cumulative shares
+- Partitioning, clustering, and checking estimated bytes before running a query
+
+# Appendix: Publication Links
+
+- [GitHub Repository](https://github.com/Min-woo0210/IBM6500-2-)
+- [Published Introduction to BigQuery Report](https://min-woo0210.github.io/IBM6500-2-/introduction-to-bigquery.html)
+

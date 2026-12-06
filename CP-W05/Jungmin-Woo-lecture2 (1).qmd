@@ -497,5 +497,5 @@ These techniques can support CEP analysis by turning raw GA4 event data into use
 
 # Appendix: Publication Links
 
-- [GitHub Repository](https://github.com/Min-woo0210/IBM6500-2-)
-- [Published Lecture 2 Report (GitHub Pages)](https://min-woo0210.github.io/IBM6500-2-/Jungmin-Woo-lecture2.html)
+- [GitHub Repository](https://github.com/Min-woo0210/IBM6500-2-/tree/main/CP-W05)
+- [Published Lecture 2 Report (GitHub Pages)](https://min-woo0210.github.io/IBM6500-2-/CP-W05/Jungmin-Woo-lecture2%20(1).html)

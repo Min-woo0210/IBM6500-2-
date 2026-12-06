@@ -1,0 +1,307 @@
+---
+title: "Structural Model and Hypothesis Testing"
+subtitle: "Case 31: Employees Federal Credit Union"
+author: "Jungmin Woo"
+date: "December 6, 2026"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    smooth-scroll: true
+    embed-resources: true
+    code-fold: show
+execute:
+  echo: true
+  warning: false
+  message: false
+  error: false
+---
+
+<style>
+body { max-width: 1000px; margin: auto; line-height: 1.55; }
+table { font-size: .92em; }
+.model-note { background:#f3f7fb; border-left:5px solid #357edd; padding:.8rem 1rem; margin:1rem 0; }
+.limitation { background:#fff8e8; border-left:5px solid #d99a20; padding:.8rem 1rem; margin:1rem 0; }
+</style>
+
+# Purpose and Case Context
+
+This report develops and estimates an integrated structural equation model for Case 31, *Employees Federal Credit Union*. The model combines two constructs established in the earlier case analyses with observed single-item variables from the Case 31 data-analysis table.
+
+The substantive question is whether members’ perceptions of employee proficiency are associated with their evaluation of operational effectiveness and their overall evaluation of credit-union management and operations. Current loan status and headquarters-area residence are included as observed control variables because they are identified as relevant Case 31 characteristics.
+
+The analysis is associational. Because the data are cross-sectional survey responses, the indirect pathway is interpreted as an indirect association consistent with the proposed model, not as proof of temporal mediation or causality.
+
+# Case 31 Hypotheses and Model Rationale
+
+| Case rationale | Predictor | Outcome | Variable type | Planned test |
+|---|---|---|---|---|
+| R3: attitudes about employee proficiencies | Employee proficiencies | Operational effectiveness | Latent → latent | Structural path |
+| R6 and H5 logic | Operational effectiveness | Overall managerial and operational efficiency | Latent → observed | Structural path |
+| Integrated R3/R6 model | Employee proficiencies | Overall managerial and operational efficiency | Latent → observed | Direct path and indirect effect |
+| H1/H2/R4 case characteristics | Current loan status; headquarters-area residence | Operational effectiveness and overall evaluation | Observed controls | Control paths |
+
+## Selected variables
+
+- **Employee Proficiencies:** Q3–Q6, covering courtesy, helpfulness, professionalism, and availability.
+- **Operational Effectiveness:** Q9r–Q10, Q11–Q12, and Q31–Q34, following the assignment requirement.
+- **Observed variables:** Q27, current loan status; Q38, headquarters-area residence; and Q37r, overall managerial and operational efficiency.
+
+::: {.model-note}
+Q31–Q34 are treated as indicators of the latent operational-effectiveness construct in the primary integrated model. They are not also entered as separate predictors of Q37r, avoiding conceptual double-counting of the same item information. The earlier H5 item-level regression remains a complementary analysis, not the same model as this SEM.
+:::
+
+# Proposed Structural Model
+
+The proposed model contains two latent constructs, three observed case variables, and an indirect pathway:
+
+- Employee Proficiencies → Operational Effectiveness
+- Operational Effectiveness → Q37r
+- Employee Proficiencies → Q37r
+- Q27 and Q38 → both endogenous variables as theoretically motivated controls
+
+The primary indirect pathway is Employee Proficiencies → Operational Effectiveness → Q37r. The direct path is retained so that direct, indirect, and total associations can be distinguished.
+
+# Data Preparation
+
+The analysis uses the cleaned Case 31 SPSS data file, Case 31 Data_efcu_4.sav. Store that file in the same folder as this QMD file before rendering.
+
+~~~{r}
+library(haven)
+library(dplyr)
+library(tidyr)
+library(lavaan)
+library(knitr)
+
+case31 <- read_sav("Case 31 Data_efcu_4.sav")
+
+sem_data <- case31 |>
+  transmute(
+    q3, q4, q5, q6,
+    q9r = q9_r,
+    q10, q11, q12,
+    q31, q32, q33, q34,
+    q27, q38,
+    q37r = Q37_r
+  ) |>
+  mutate(
+    loan_status = as.numeric(q27),
+    residence = as.numeric(q38)
+  )
+
+indicator_names <- c(
+  "q3", "q4", "q5", "q6", "q9r", "q10", "q11", "q12",
+  "q31", "q32", "q33", "q34", "q37r"
+)
+
+missing_table <- tibble(
+  variable = indicator_names,
+  missing_n = sapply(sem_data[indicator_names], function(x) sum(is.na(x))),
+  observed_n = sapply(sem_data[indicator_names], function(x) sum(!is.na(x)))
+)
+
+missing_table |>
+  kable(caption = "Observed and missing values used by the SEM")
+~~~
+
+Q9 is represented by the prepared reverse-coded variable q9_r, and Q37 is represented by Q37_r. Q27 and Q38 remain observed exogenous variables rather than one-indicator latent factors.
+
+# Combined Measurement and Structural Model
+
+The following syntax estimates the measurement and structural portions together. WLSMV is used because several indicators are ordinal and Q11 is binary.
+
+~~~{r}
+sem_model <- '
+  # Measurement model
+  Employee_Proficiencies =~ q3 + q4 + q5 + q6
+  Operational_Effectiveness =~ q9r + q10 + q11 + q12 + q31 + q32 + q33 + q34
+
+  # Structural model
+  Operational_Effectiveness ~ a*Employee_Proficiencies + loan_status + residence
+  q37r ~ b*Operational_Effectiveness + cprime*Employee_Proficiencies +
+         loan_status + residence
+
+  # Indirect and total associations
+  indirect := a*b
+  total := cprime + (a*b)
+'
+
+ordered_variables <- c(
+  "q3", "q4", "q5", "q6", "q9r", "q10", "q11", "q12",
+  "q31", "q32", "q33", "q34", "q37r"
+)
+
+sem_fit <- sem(
+  model = sem_model,
+  data = sem_data,
+  estimator = "WLSMV",
+  ordered = ordered_variables,
+  missing = "pairwise",
+  meanstructure = TRUE
+)
+
+summary(
+  sem_fit,
+  fit.measures = TRUE,
+  standardized = TRUE,
+  rsquare = TRUE,
+  ci = TRUE
+)
+~~~
+
+# Measurement-Model Review
+
+The measurement model is reviewed before interpreting structural paths.
+
+## Overall fit
+
+~~~{r}
+fit_indices <- fitMeasures(
+  sem_fit,
+  c("chisq", "df", "pvalue", "cfi", "tli", "rmsea", "srmr")
+)
+
+tibble(
+  measure = names(fit_indices),
+  value = round(as.numeric(fit_indices), 3)
+) |>
+  kable(caption = "Global fit measures for the integrated SEM")
+~~~
+
+Fit is evaluated using multiple indicators rather than a single cutoff. If fit is weak, the structural results should be interpreted as exploratory and the measurement concerns should be reported rather than hidden.
+
+## Standardized loadings
+
+~~~{r}
+loadings <- parameterEstimates(
+  sem_fit, standardized = TRUE, ci = TRUE
+) |>
+  filter(op == "=~") |>
+  transmute(
+    construct = lhs,
+    indicator = rhs,
+    loading = round(std.all, 3),
+    ci_lower = round(ci.lower, 3),
+    ci_upper = round(ci.upper, 3),
+    p_value = signif(pvalue, 3)
+  )
+
+loadings |>
+  kable(caption = "Standardized factor loadings")
+~~~
+
+Employee-proficiency indicators are expected to load positively because higher scores represent more favorable employee evaluations. Operational-effectiveness indicators must be interpreted using their original response coding and the prepared Q9 reverse coding. Weak, negative, or inconsistent loadings would indicate that the operational construct is not psychometrically coherent enough for a strong composite interpretation.
+
+## Latent-variable association and explained variance
+
+~~~{r}
+latent_covariance <- parameterEstimates(
+  sem_fit, standardized = TRUE, ci = TRUE
+) |>
+  filter(op == "~~",
+         lhs == "Employee_Proficiencies",
+         rhs == "Operational_Effectiveness") |>
+  transmute(
+    relationship = paste(lhs, "with", rhs),
+    standardized_association = round(std.all, 3),
+    ci_lower = round(ci.lower, 3),
+    ci_upper = round(ci.upper, 3),
+    p_value = signif(pvalue, 3)
+  )
+
+latent_covariance |>
+  kable(caption = "Association between the latent constructs")
+
+r2_values <- lavInspect(sem_fit, "r2")
+
+tibble(
+  variable = names(r2_values),
+  r_squared = round(as.numeric(r2_values), 3)
+) |>
+  kable(caption = "R-squared values for endogenous variables")
+~~~
+
+# Structural Results and Hypothesis Testing
+
+The following table reports standardized coefficients, confidence intervals, and p-values for the structural paths. A non-significant result is described as not supported; it does not prove that the relationship is absent.
+
+~~~{r}
+structural_paths <- parameterEstimates(
+  sem_fit, standardized = TRUE, ci = TRUE
+) |>
+  filter(op == "~") |>
+  transmute(
+    outcome = lhs,
+    predictor = rhs,
+    estimate_std = round(std.all, 3),
+    ci_lower = round(ci.lower, 3),
+    ci_upper = round(ci.upper, 3),
+    p_value = signif(pvalue, 3),
+    decision = if_else(pvalue < .05, "Supported", "Not supported")
+  )
+
+structural_paths |>
+  kable(caption = "Standardized structural paths")
+~~~
+
+| Hypothesis or rationale | Structural path | Expected relationship |
+|---|---|---|
+| R3/R6 integrated rationale | Employee Proficiencies → Operational Effectiveness | Positive |
+| R3/R6 integrated rationale | Operational Effectiveness → Q37r | Positive |
+| Integrated direct path | Employee Proficiencies → Q37r | Positive |
+| H1/H2/R4-related control | Q27 → endogenous variables | Case-based, non-directional |
+| R4-related control | Q38 → endogenous variables | Case-based, non-directional |
+
+The exact decision for each path is generated in the structural-path table from the fitted model rather than being declared in advance from the expected direction alone.
+
+# Direct, Indirect, and Total Effects
+
+~~~{r}
+effects <- parameterEstimates(
+  sem_fit, standardized = TRUE, ci = TRUE
+) |>
+  filter(op == ":=") |>
+  transmute(
+    effect = lhs,
+    estimate = round(est, 3),
+    ci_lower = round(ci.lower, 3),
+    ci_upper = round(ci.upper, 3),
+    p_value = signif(pvalue, 3),
+    standardized_estimate = round(std.all, 3)
+  )
+
+effects |>
+  kable(caption = "Defined indirect and total effects")
+~~~
+
+The indirect effect represents the part of the Employee Proficiencies–Q37r association that operates through Operational Effectiveness under the proposed model. Its confidence interval should be used to judge whether the indirect association is distinguishable from zero. Since the data are cross-sectional, even a statistically supported indirect effect is not evidence that employee proficiency causes later operational evaluations.
+
+# Managerial Meaning and Limitations
+
+The model gives the credit union a structured way to connect employee-facing service experiences with broader operational evaluations. If the employee-proficiency path to operational effectiveness is positive, employee training and service consistency may be relevant to how members evaluate operations. If the operational-effectiveness path to Q37r is positive, improvements to operational processes may be associated with stronger overall evaluations.
+
+The findings must be interpreted with the following limitations:
+
+- The sample contains 128 survey cases, so estimates may be sensitive to sampling variation.
+- The data are cross-sectional and observational; the model does not establish temporal causality.
+- Several indicators are ordinal, and Q11 is binary. WLSMV is used, but the construct still requires substantive and psychometric review.
+- Q31–Q34 were previously found to have limited evidence for a single reliable composite, so Operational_Effectiveness may not be fully coherent.
+- Q27 and Q38 are categorical observed controls. Their coefficients depend on the reference coding retained in the data-preparation step.
+- The model is theory-based, but it is an integrated model created for this assignment rather than a claim that the original case authors estimated this exact SEM.
+
+::: {.limitation}
+The structural paths are meaningful only to the extent that the measurement model fits adequately and the indicators represent the intended constructs. If measurement fit is weak, the report should emphasize that limitation and avoid treating structural coefficients as definitive evidence.
+:::
+
+# Conclusion
+
+This report specifies a reproducible integrated SEM for Case 31 that combines employee proficiencies, operational-effectiveness indicators, and observed case variables. It distinguishes measurement from structural relationships, reports standardized paths and indirect effects, and evaluates model fit before drawing substantive conclusions. The final interpretation follows the numerical results generated directly from the fitted lavaan model.
+
+# Appendix: Reproducibility and Publication Links
+
+- [GitHub Repository — M15 folder](https://github.com/Min-woo0210/IBM6500-2-/tree/main/M15)
+- [GitHub Pages report](https://min-woo0210.github.io/IBM6500-2-/M15/M15-Structural-Model-Case31-Jungmin-Woo.html)
+
+The source data file required for rendering is Case 31 Data_efcu_4.sav. Keep the QMD and data file in the same working directory before rendering.
+

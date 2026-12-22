@@ -1,0 +1,294 @@
+---
+title: "GA4-4: SQL Pack"
+subtitle: "Individual BigQuery GoogleSQL Queries for GA4 Export Data"
+author: "Jungmin Woo"
+date: "December 21, 2026"
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    code-fold: false
+    embed-resources: true
+    theme: cosmo
+execute:
+  echo: true
+  eval: false
+  warning: false
+  message: false
+---
+
+## Overview
+
+This individual SQL pack demonstrates eight reusable GoogleSQL queries for GA4 export data in BigQuery. The queries use Google's public GA4 sample e-commerce dataset, `bigquery-public-data.ga4_obfuscated_sample_ecommerce`, which represents the Google Merchandise Store and is used here for practice rather than as CPP Farm Store data.
+
+The queries intentionally use the daily wildcard tables with `_TABLE_SUFFIX` filters. In the sample export, `event_date` is a string in `YYYYMMDD` format, `event_timestamp` is stored in microseconds, and `event_params` is a repeated record that must be read with `UNNEST(event_params)`.
+
+## Dataset and conventions
+
+| Field | Interpretation in these queries |
+|---|---|
+| `event_date` | String date such as `20201201` |
+| `_TABLE_SUFFIX` | Daily table suffix used to limit the tables scanned |
+| `event_timestamp` | Microseconds since Unix epoch; converted with `TIMESTAMP_MICROS()` |
+| `user_pseudo_id` | Anonymous GA4 user identifier |
+| `event_params` | Repeated key-value parameters extracted with `UNNEST()` |
+| `items` | Repeated ecommerce item records extracted with `UNNEST()` |
+
+All examples use December 1–31, 2020 unless a shorter window is explicitly shown. Run each query separately in BigQuery.
+
+## Requirement coverage
+
+| Query | Main pattern demonstrated |
+|---|---|
+| 1 | Filtering and grouping/aggregation |
+| 2 | Filtering, grouping, and distinct users |
+| 3 | `UNNEST(event_params)` with `string_value` |
+| 4 | `UNNEST(event_params)` with `int_value` |
+| 5 | `UNNEST(event_params)` with `double_value` and `items` |
+| 6 | CTE-based user classification |
+| 7 | CTEs plus a `LEFT JOIN` |
+| 8 | Multi-step CTE funnel with session parameters |
+
+## Query 1: Daily event volume
+
+**This query answers:** How many events occurred each day, broken out by event type?
+
+```sql
+SELECT
+  PARSE_DATE('%Y%m%d', event_date) AS event_day,
+  event_name,
+  COUNT(*) AS event_count
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+WHERE _TABLE_SUFFIX BETWEEN '20201201' AND '20201231'
+  AND event_name IN ('page_view', 'view_item', 'add_to_cart', 'purchase')
+GROUP BY event_day, event_name
+ORDER BY event_day, event_count DESC;
+```
+
+The output contains one row for each day and selected event type. `COUNT(*)` counts event rows, so it should not be interpreted as users or sessions. The date and event filters reduce the scan and focus the result on the ecommerce journey events most relevant to a basic performance trend.
+
+## Query 2: Daily users and events
+
+**This query answers:** How many unique users and total events were recorded each day?
+
+```sql
+SELECT
+  PARSE_DATE('%Y%m%d', event_date) AS event_day,
+  COUNT(DISTINCT user_pseudo_id) AS daily_users,
+  COUNT(*) AS total_events,
+  COUNT(*) / NULLIF(COUNT(DISTINCT user_pseudo_id), 0) AS events_per_user
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+WHERE _TABLE_SUFFIX BETWEEN '20201201' AND '20201231'
+GROUP BY event_day
+ORDER BY event_day;
+```
+
+This query summarizes both reach and interaction intensity. `daily_users` counts distinct anonymous users, while `total_events` counts all event rows; `events_per_user` is a descriptive ratio rather than a GA4 engagement metric. A user can appear on more than one day, so the daily user counts should not be summed to estimate monthly users.
+
+## Query 3: Page URLs from `event_params`
+
+**This query answers:** Which page URL was recorded for each page-view event?
+
+```sql
+SELECT
+  PARSE_DATE('%Y%m%d', event_date) AS event_day,
+  TIMESTAMP_MICROS(event_timestamp) AS event_time,
+  user_pseudo_id,
+  (
+    SELECT ep.value.string_value
+    FROM UNNEST(event_params) AS ep
+    WHERE ep.key = 'page_location'
+    LIMIT 1
+  ) AS page_location
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+WHERE _TABLE_SUFFIX BETWEEN '20201201' AND '20201202'
+  AND event_name = 'page_view'
+ORDER BY event_time
+LIMIT 100;
+```
+
+The scalar subquery searches the repeated `event_params` array for the exact key `page_location` and returns its `string_value`. The `LIMIT 1` protects the query from duplicate parameter keys while keeping one output row per page-view event. This is useful for inspecting landing pages or preparing a page-level summary; URL query strings may need to be normalized before grouping.
+
+## Query 4: Engaged sessions by landing page
+
+**This query answers:** How many sessions were associated with each page, and how many were marked as engaged?
+
+```sql
+WITH page_views AS (
+  SELECT
+    event_date,
+    (
+      SELECT ep.value.string_value
+      FROM UNNEST(event_params) AS ep
+      WHERE ep.key = 'page_location'
+      LIMIT 1
+    ) AS page_location,
+    (
+      SELECT ep.value.int_value
+      FROM UNNEST(event_params) AS ep
+      WHERE ep.key = 'ga_session_id'
+      LIMIT 1
+    ) AS ga_session_id,
+    (
+      SELECT ep.value.int_value
+      FROM UNNEST(event_params) AS ep
+      WHERE ep.key = 'engaged_session_event'
+      LIMIT 1
+    ) AS engaged_session_event
+  FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+  WHERE _TABLE_SUFFIX BETWEEN '20201201' AND '20201231'
+    AND event_name = 'page_view'
+)
+SELECT
+  page_location,
+  COUNT(DISTINCT CONCAT(CAST(ga_session_id AS STRING), '-', page_location)) AS page_view_sessions,
+  COUNTIF(engaged_session_event = 1) AS engaged_page_view_events
+FROM page_views
+WHERE page_location IS NOT NULL
+GROUP BY page_location
+ORDER BY page_view_sessions DESC
+LIMIT 25;
+```
+
+This query demonstrates extracting integer parameters such as `ga_session_id` and `engaged_session_event` with `int_value`. The output is a page-level diagnostic, not an official GA4 landing-page report: a session can view multiple pages, and the same session identifier can theoretically occur for different users. The concatenation is a simple practice key; a production session key should include `user_pseudo_id` as well.
+
+## Query 5: Revenue by item
+
+**This query answers:** Which products generated the most item revenue during the selected period?
+
+```sql
+SELECT
+  item.item_name,
+  COUNT(*) AS units_purchased,
+  SUM(
+    COALESCE(
+      (
+        SELECT ep.value.double_value
+        FROM UNNEST(event_params) AS ep
+        WHERE ep.key = 'value'
+        LIMIT 1
+      ),
+      0
+    )
+  ) AS event_value_total,
+  SUM(COALESCE(item.item_revenue_in_usd, 0)) AS item_revenue_usd
+FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*` AS e
+LEFT JOIN UNNEST(e.items) AS item
+WHERE _TABLE_SUFFIX BETWEEN '20201201' AND '20201231'
+  AND e.event_name = 'purchase'
+GROUP BY item.item_name
+ORDER BY item_revenue_usd DESC, units_purchased DESC
+LIMIT 25;
+```
+
+The query uses `UNNEST(e.items)` to produce one row per purchased item and extracts the event-level `value` parameter using `double_value`. `item_revenue_in_usd` is the more appropriate item-level measure for product ranking; `event_value_total` is included to demonstrate parameter typing and may repeat the transaction value across item rows. If the export does not populate item revenue, the result can contain zeros and should not be treated as a validated revenue total.
+
+## Query 6: New versus returning users with a CTE
+
+**This query answers:** How many users had a first visit/open event during the reporting window?
+
+```sql
+WITH user_flags AS (
+  SELECT
+    user_pseudo_id,
+    MAX(IF(event_name IN ('first_visit', 'first_open'), 1, 0)) AS is_new_in_window
+  FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+  WHERE _TABLE_SUFFIX BETWEEN '20201201' AND '20201231'
+  GROUP BY user_pseudo_id
+)
+SELECT
+  COUNT(*) AS total_users,
+  SUM(is_new_in_window) AS users_with_first_visit_or_open,
+  COUNT(*) - SUM(is_new_in_window) AS users_without_first_visit_or_open
+FROM user_flags;
+```
+
+The CTE creates one row per user and flags users who generated `first_visit` or `first_open` inside the selected month. The final query aggregates those user-level flags into a simple new-versus-not-new comparison. The caveat is important: a returning user whose first visit happened before December will be classified as “without a first event in this window,” so this is a window-based classification, not a complete lifetime new-user definition.
+
+## Query 7: Daily users joined to daily purchases
+
+**This query answers:** How did daily user volume compare with daily purchase activity?
+
+```sql
+WITH daily_users AS (
+  SELECT
+    event_date,
+    COUNT(DISTINCT user_pseudo_id) AS users
+  FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+  WHERE _TABLE_SUFFIX BETWEEN '20201201' AND '20201231'
+  GROUP BY event_date
+),
+daily_purchases AS (
+  SELECT
+    event_date,
+    COUNT(DISTINCT transaction_id) AS transactions
+  FROM (
+    SELECT
+      event_date,
+      (
+        SELECT ep.value.string_value
+        FROM UNNEST(event_params) AS ep
+        WHERE ep.key = 'transaction_id'
+        LIMIT 1
+      ) AS transaction_id
+    FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+    WHERE _TABLE_SUFFIX BETWEEN '20201201' AND '20201231'
+      AND event_name = 'purchase'
+  )
+  WHERE transaction_id IS NOT NULL
+  GROUP BY event_date
+)
+SELECT
+  PARSE_DATE('%Y%m%d', u.event_date) AS event_day,
+  u.users,
+  COALESCE(p.transactions, 0) AS transactions,
+  ROUND(COALESCE(p.transactions, 0) / NULLIF(u.users, 0) * 100, 2) AS transactions_per_user_pct
+FROM daily_users AS u
+LEFT JOIN daily_purchases AS p
+  ON u.event_date = p.event_date
+ORDER BY event_day;
+```
+
+The two CTEs create compatible daily summaries and the `LEFT JOIN` preserves days that had users but no recorded transaction. Counting distinct `transaction_id` avoids treating duplicate purchase event rows as separate transactions. The final percentage is a descriptive transaction-to-user ratio, not a session conversion rate, because the denominator is daily users and the sample data may contain incomplete or repeated ecommerce identifiers.
+
+## Query 8: Session funnel from view item to purchase
+
+**This query answers:** How many distinct sessions reached each step of a simplified ecommerce funnel?
+
+```sql
+WITH event_sessions AS (
+  SELECT
+    user_pseudo_id,
+    (
+      SELECT ep.value.int_value
+      FROM UNNEST(event_params) AS ep
+      WHERE ep.key = 'ga_session_id'
+      LIMIT 1
+    ) AS ga_session_id,
+    event_name
+  FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+  WHERE _TABLE_SUFFIX BETWEEN '20201201' AND '20201231'
+    AND event_name IN ('view_item', 'add_to_cart', 'begin_checkout', 'purchase')
+)
+SELECT
+  COUNT(DISTINCT IF(event_name = 'view_item', CONCAT(user_pseudo_id, '-', ga_session_id), NULL)) AS view_item_sessions,
+  COUNT(DISTINCT IF(event_name = 'add_to_cart', CONCAT(user_pseudo_id, '-', ga_session_id), NULL)) AS add_to_cart_sessions,
+  COUNT(DISTINCT IF(event_name = 'begin_checkout', CONCAT(user_pseudo_id, '-', ga_session_id), NULL)) AS checkout_sessions,
+  COUNT(DISTINCT IF(event_name = 'purchase', CONCAT(user_pseudo_id, '-', ga_session_id), NULL)) AS purchase_sessions
+FROM event_sessions
+WHERE ga_session_id IS NOT NULL;
+```
+
+The CTE first restricts the export to four funnel events and extracts the integer `ga_session_id` parameter. The final step counts distinct user-session keys conditionally, producing one row with four funnel-stage counts. This is useful for diagnosing drop-off, but it is not a strict sequential funnel: a session is counted at a stage if it has that event anywhere in the window, regardless of event order.
+
+## Interpretation and limitations
+
+These queries show how raw GA4 export rows can be converted into user-, session-, page-, product-, and day-level summaries. The most important technical pattern is that GA4 parameters are stored as key-value records, so the key must be matched explicitly and the correct typed field (`string_value`, `int_value`, or `double_value`) must be selected.
+
+The data source is Google's public sample e-commerce export, not CPP Farm Store data. Therefore, the results can demonstrate query design and BigQuery technique but should not be used to make claims about Farm Store performance. In a production analysis, I would also validate parameter completeness, define the metric grain before aggregating, normalize URLs, and compare transaction-based metrics with the organization's approved GA4 definitions.
+
+## Appendix: Submission links
+
+- **GitHub Repository:** [Min-woo0210](https://github.com/min-woo0210/IBM6500-2-)
+- **GitHub Pages Report:** [GA4-4 SQL Pack](https://min-woo0210.github.io/IBM6500-2-/GA4-4/GA4-4-SQL-Pack.html)
+

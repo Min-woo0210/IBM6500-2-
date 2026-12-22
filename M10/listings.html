@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Listings in Quarto | Jungmin Woo</title><link rel="stylesheet" href="styles.css"></head><body><nav class="site-nav"><a class="brand" href="index.html">JUNGMIN WOO</a><div class="nav-links"><a href="index.html">Home</a><a href="dashboard.html">CEP Dashboard</a><a href="css-scss.html">CSS / SCSS</a><a href="listings.html">Listings</a><a href="https://github.com/min-woo0210/IBM6500-2-">GitHub ↗</a></div></nav><header class="page-hero"><div class="container"><div class="eyebrow">Portfolio architecture</div><h1>Listings in Quarto</h1><p>A scalable way to organize projects, reports, reflections, and case studies as a portfolio grows.</p></div></header><main><section class="section"><div class="container"><div class="section-heading"><div class="eyebrow">The concept</div><h2>Metadata turns individual files into a searchable portfolio.</h2><p>A Quarto listing can read project files and automatically generate a grid, table, or card collection with consistent titles, dates, descriptions, and categories.</p></div><div class="grid"><article class="card"><h3>Easy to expand</h3><p>Add a new project file instead of manually redesigning the portfolio index.</p></article><article class="card"><h3>Easy to scan</h3><p>Show titles, summaries, dates, and categories so an audience can quickly find relevant work.</p></article><article class="card"><h3>Easy to maintain</h3><p>Use front matter as metadata and let Quarto manage the repeated layout.</p></article></div></div></section><section class="section alt"><div class="container"><div class="section-heading"><div class="eyebrow">Configuration</div><h2>Example listing configuration</h2></div><div class="code-card"><pre>listing:
+  contents:
+    - "projects/**/*.qmd"
+  type: grid
+  fields: [title, description, date]
+  sort: "date desc"
+  categories: true</pre></div></div></section><section class="section"><div class="container"><div class="section-heading"><div class="eyebrow">Project metadata</div><h2>Each project can describe itself.</h2></div><div class="code-card"><pre>---
+title: "GA4 SQL Pack"
+description: "Eight BigQuery queries demonstrating GA4 analysis."
+date: "2026-12-21"
+categories: [GA4, SQL, BigQuery]
+---</pre></div></div></section></main><footer class="footer"><div class="container footer-inner"><span><a href="index.html">← Back to home</a></span><span>Jungmin Woo · MSDM Portfolio</span></div></footer></body></html>

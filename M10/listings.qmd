@@ -1,0 +1,65 @@
+---
+title: "Listings in Quarto"
+---
+
+## What is a listing?
+
+A Quarto listing is a generated collection of documents, posts, projects, or other content. Instead of manually maintaining a long index page, a listing can read metadata from files and create cards, tables, or grids automatically.
+
+## Why listings are useful for a portfolio
+
+Listings make a portfolio easier to maintain as the number of projects grows. A new project can be added as a file with front matter, and the listing page can display its title, date, description, and link without requiring the entire index page to be rewritten.
+
+## Example listing configuration
+
+```yaml
+listing:
+  contents:
+    - "projects/**/*.qmd"
+  type: grid
+  fields: [title, description, date]
+  sort: "date desc"
+  categories: true
+```
+
+The `contents` field tells Quarto where to find portfolio entries. The grid type creates a visual card layout, while fields and sorting determine what information appears and how projects are ordered.
+
+## Example project front matter
+
+```yaml
+---
+title: "GA4 SQL Pack"
+description: "Eight BigQuery queries demonstrating GA4 event analysis."
+date: "2026-12-21"
+categories: [GA4, SQL, BigQuery]
+---
+```
+
+The front matter acts as metadata. It allows the listing page to show consistent project information even when the individual project pages have different content.
+
+## Portfolio organization
+
+| Content type | Example | Audience value |
+|---|---|---|
+| Analytics report | GA4 SQL Pack | Shows technical analysis skills |
+| Dashboard | MSDM CEP Dashboard | Shows stakeholder communication |
+| Reflection | Course learning report | Shows learning and critical thinking |
+| Case study | Campaign or creator project | Shows applied marketing experience |
+
+## Recommended folder structure
+
+```text
+M10/
+├── _quarto.yml
+├── index.qmd
+├── dashboard.qmd
+├── css-scss.qmd
+├── listings.qmd
+├── styles.css
+└── projects/
+    ├── ga4-sql-pack.qmd
+    └── campaign-case-study.qmd
+```
+
+This structure separates navigation, shared styling, and portfolio content. It also makes the project easier to publish and update through GitHub.
+

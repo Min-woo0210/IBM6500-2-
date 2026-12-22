@@ -1,0 +1,76 @@
+---
+title: "Home"
+---
+
+<div class="hero">
+
+<div class="avatar">JW</div>
+
+# Jungmin Woo
+
+### Marketing Analytics, Digital Strategy, and Customer Insights
+
+I am an MSDM student at Cal Poly Pomona who connects marketing strategy with practical analytics. My goal is to turn customer, campaign, and website data into clear recommendations that help organizations improve communication, engagement, and growth.
+
+</div>
+
+## About me
+
+My background combines international operations, production management, influencer marketing, community activations, and data-informed decision-making. I enjoy working where creative ideas and measurable business outcomes meet.
+
+## Career aspirations
+
+I am preparing for a career in marketing analytics, digital marketing strategy, or customer insights. I am especially interested in roles that combine campaign measurement, audience segmentation, content strategy, and dashboard storytelling.
+
+## Skills
+
+<span class="tag">Marketing analytics</span>
+<span class="tag">GA4</span>
+<span class="tag">BigQuery SQL</span>
+<span class="tag">Looker Studio</span>
+<span class="tag">Social media strategy</span>
+<span class="tag">Influencer marketing</span>
+<span class="tag">SEO</span>
+<span class="tag">CRM and email marketing</span>
+<span class="tag">Excel</span>
+<span class="tag">Tableau</span>
+<span class="tag">Quarto</span>
+
+## Education
+
+**Bachelor of Business Administration** — Cal Poly Pomona  
+Expected August 2027
+
+**Master of Science in Digital Marketing** — Cal Poly Pomona  
+Current graduate student
+
+## Selected experience
+
+<div class="card-grid">
+
+::: {.card}
+### Production and merchandising
+Managed cross-border production projects and coordinated factory, design, warehouse, and sales teams across multiple countries.
+:::
+
+::: {.card}
+### Creator and community marketing
+Built creator partnerships, produced social content, and used trackable offers to connect digital engagement with in-store outcomes.
+:::
+
+::: {.card}
+### Analytics storytelling
+Use GA4, SQL, dashboards, and Quarto reports to organize evidence and communicate actionable insights to stakeholders.
+:::
+
+</div>
+
+::: {.site-footer}
+This portfolio was created for M10 Hands-on Practice: Sharing Outputs with the Audience.
+:::
+
+## Appendix: Submission links
+
+- [GitHub Repository](https://github.com/min-woo0210/IBM6500-2-)
+- [Published GitHub Pages Website](https://min-woo0210.github.io/IBM6500-2-/M10/)
+

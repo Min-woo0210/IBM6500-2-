@@ -1,0 +1,68 @@
+---
+title: "MSDM Culminating Experience Dashboard"
+---
+
+## Dashboard purpose
+
+This page serves as a portal to the Quarto and Looker Studio outputs developed for the MSDM Culminating Experience Project. The project focuses on using digital performance evidence to help the CPP Farm Store understand audience behavior, engagement, and opportunities for improved digital communication.
+
+::: {.callout}
+The dashboard uses demonstration and planning materials where direct Farm Store GA4 and BigQuery access was unavailable. Demo results should not be interpreted as actual Farm Store performance.
+:::
+
+## Stakeholder questions
+
+<div class="card-grid">
+
+::: {.card}
+### Reach
+How many users and sessions did the website receive, and how did traffic change over time?
+:::
+
+::: {.card}
+### Engagement
+Which channels, devices, landing pages, or content areas generated stronger engagement?
+:::
+
+::: {.card}
+### Conversion
+Where did users progress toward purchase, inquiry, registration, or another measurable action?
+:::
+
+::: {.card}
+### Action
+Which findings should inform content, SEO, paid media, or website improvements?
+:::
+
+</div>
+
+## KPI framework
+
+| KPI | Definition | Decision use |
+|---|---|---|
+| Active users | Users active or engaged during the selected period | Estimate audience reach |
+| Sessions | Visits recorded during the selected period | Monitor traffic demand |
+| Engagement rate | Engaged sessions divided by sessions | Evaluate visit quality |
+| Purchases or key events | Recorded conversion events | Monitor outcomes |
+| Total revenue | Revenue reported by the analytics property | Connect digital behavior to value |
+
+## Dashboard link
+
+Open the [Looker Studio dashboard](https://datastudio.google.com/s/hqqMmtoybpU) to view the interactive dashboard. The report includes channel, device, trend, and KPI views intended for stakeholder exploration.
+
+## Analysis workflow
+
+```mermaid
+flowchart LR
+  A[GA4 data] --> B[SQL and cleaning]
+  B --> C[Dashboard]
+  C --> D[Marketing action]
+  D --> E[Outcome metric]
+```
+
+The workflow begins with measurement data, transforms it into decision-ready metrics, and connects findings to an action and an outcome measure. This keeps the dashboard focused on decisions rather than visual decoration alone.
+
+::: {.site-footer}
+The full project repository is available at the [GitHub repository](https://github.com/min-woo0210/IBM6500-2-).
+:::
+

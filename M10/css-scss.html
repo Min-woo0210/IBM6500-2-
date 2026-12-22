@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CSS / SCSS | Jungmin Woo</title><link rel="stylesheet" href="styles.css"></head><body><nav class="site-nav"><a class="brand" href="index.html">JUNGMIN WOO</a><div class="nav-links"><a href="index.html">Home</a><a href="dashboard.html">CEP Dashboard</a><a href="css-scss.html">CSS / SCSS</a><a href="listings.html">Listings</a><a href="https://github.com/min-woo0210/IBM6500-2-">GitHub ↗</a></div></nav><header class="page-hero"><div class="container"><div class="eyebrow">Design system</div><h1>CSS and SCSS in Quarto</h1><p>How shared styling turns a set of documents into a coherent, audience-friendly website.</p></div></header><main><section class="section"><div class="container"><div class="section-heading"><div class="eyebrow">Why styling matters</div><h2>Design should make the message easier to understand.</h2><p>CSS and SCSS establish hierarchy, emphasis, consistency, and responsive behavior without mixing presentation decisions into every paragraph of content.</p></div><div class="grid"><article class="card"><h3>Visual hierarchy</h3><p>Typography, spacing, and color distinguish titles, supporting text, and calls to action.</p></article><article class="card"><h3>Reusable components</h3><p>Classes such as cards, tags, buttons, and callouts can be reused across every page.</p></article><article class="card"><h3>Responsive layout</h3><p>Flexible grids and media queries keep content readable on desktop and mobile screens.</p></article></div></div></section><section class="section alt"><div class="container"><div class="section-heading"><div class="eyebrow">Code example</div><h2>Reusable card styling</h2></div><div class="code-card"><pre>.card {
+  border: 1px solid #d9e2ec;
+  border-radius: 18px;
+  padding: 1.5rem;
+  background: white;
+}
+
+.card h3 { color: #102a43; }</pre></div></div></section><section class="section"><div class="container"><div class="section-heading"><div class="eyebrow">SCSS concept</div><h2>Variables make a visual system easier to maintain.</h2></div><div class="code-card"><pre>$navy: #102a43;
+$blue: #2f80ed;
+
+.button {
+  background: $blue;
+  color: white;
+}</pre></div></div></section></main><footer class="footer"><div class="container footer-inner"><span><a href="index.html">← Back to home</a></span><span>Jungmin Woo · MSDM Portfolio</span></div></footer></body></html>

@@ -1,0 +1,33 @@
+project:
+  type: website
+  output-dir: _site
+
+website:
+  title: "Jungmin Woo | MSDM Portfolio"
+  site-url: "https://min-woo0210.github.io/IBM6500-2-/M10/"
+  repo-url: "https://github.com/min-woo0210/IBM6500-2-"
+  navbar:
+    background: "#102a43"
+    foreground: "white"
+    left:
+      - text: "Home"
+        href: index.qmd
+      - text: "CEP Dashboard"
+        href: dashboard.qmd
+      - text: "CSS / SCSS"
+        href: css-scss.qmd
+      - text: "Listings"
+        href: listings.qmd
+    right:
+      - icon: github
+        href: "https://github.com/min-woo0210/IBM6500-2-"
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    toc: true
+    code-fold: true
+    code-tools: true
+    embed-resources: false
+

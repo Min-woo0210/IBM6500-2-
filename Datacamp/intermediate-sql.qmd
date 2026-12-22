@@ -1,0 +1,200 @@
+---
+title: "Intermediate SQL: Course Completion and Learning Notes"
+author: "Min Woo"
+date: "December 22, 2026"
+format:
+  html:
+    toc: true
+    toc-title: "Contents"
+    toc-depth: 3
+    number-sections: true
+    smooth-scroll: true
+    embed-resources: true
+---
+
+# Course-Completion Evidence
+
+I completed DataCamp's **Intermediate SQL** course through the IBM 6500 DataCamp classroom on December 22, 2026. The course certificate below documents successful completion of the course and indicates a course length of four hours.
+
+![DataCamp statement of accomplishment for Intermediate SQL, awarded to Min Woo.](images/intermediate-sql-certificate.webp){fig-alt="DataCamp statement of accomplishment for Min Woo" width=95%}
+
+# Learning Notes and Key Takeaways
+
+## Chapter 1: Selecting Data
+
+### Main ideas
+
+This chapter focused on retrieving the fields and records needed to answer a question from a relational database. The main skills were selecting columns, counting records, identifying unique values, understanding SQL's order of execution, debugging errors, and formatting queries so that they remain readable. The examples used a films database with tables such as `films` and `people`.
+
+### Important SQL syntax
+
+- `SELECT` chooses the columns returned in the result.
+- `FROM` identifies the source table.
+- `COUNT(*)` counts rows, while `COUNT(column_name)` counts non-`NULL` values.
+- `COUNT(DISTINCT column_name)` counts unique non-`NULL` values.
+- `LIMIT` restricts the number of rows returned.
+- SQL keywords should be capitalized and clauses should be placed on separate lines for readability.
+
+### When to use it
+
+These techniques are useful when first exploring a new data source. Before analyzing campaign performance, I can use `COUNT(*)` to check table size, `COUNT(DISTINCT ...)` to understand the number of unique customers or campaigns, and `LIMIT` to inspect a small sample without retrieving the entire table.
+
+### SQL example
+
+```sql
+SELECT campaign_id,
+       COUNT(*) AS event_count,
+       COUNT(DISTINCT customer_id) AS unique_customers
+FROM campaign_events
+GROUP BY campaign_id
+LIMIT 10;
+```
+
+### Explanation
+
+The query summarizes event records by campaign. `COUNT(*)` counts all event rows in each campaign, while `COUNT(DISTINCT customer_id)` counts the number of different customers associated with each campaign. The `LIMIT` clause returns only the first ten grouped records for an initial inspection.
+
+### CEP application
+
+For a digital marketing or customer analytics project, this pattern can verify whether the raw event table contains enough activity for analysis and can identify campaigns with unusually high or low participation. It is also useful for checking whether a customer identifier is missing or duplicated before calculating conversion metrics.
+
+## Chapter 2: Filtering Records
+
+### Main ideas
+
+Filtering narrows a dataset to the records relevant to a specific analytical question. The chapter introduced comparisons, logical operators, ranges, pattern matching, membership tests, and the special behavior of `NULL`. A key distinction is that `WHERE` filters individual rows before grouping or aggregation.
+
+### Important SQL syntax
+
+- `WHERE` filters rows.
+- Comparison operators include `=`, `<>`, `>`, `<`, `>=`, and `<=`.
+- `AND` requires all conditions to be true; `OR` requires at least one condition to be true.
+- `BETWEEN ... AND ...` filters an inclusive range.
+- `LIKE` uses `%` for any number of characters and `_` for one character.
+- `IN (...)` checks membership in a list of values.
+- `IS NULL` and `IS NOT NULL` are required for testing missing values.
+
+### When to use it
+
+Filtering is appropriate when an analysis should focus on a subset, such as a date range, a particular channel, selected regions, or customers with a known status. It is especially important for excluding invalid records and handling missing values before calculating metrics.
+
+### SQL example
+
+```sql
+SELECT campaign_id,
+       channel,
+       conversion_rate
+FROM campaign_summary
+WHERE channel IN ('Email', 'Paid Search')
+  AND conversion_rate IS NOT NULL
+  AND conversion_rate BETWEEN 0.02 AND 0.20;
+```
+
+### Explanation
+
+The query returns campaigns from either Email or Paid Search whose conversion rates are present and fall between 2% and 20%, inclusive. The `IS NOT NULL` condition prevents missing conversion rates from being treated as valid observations.
+
+### CEP application
+
+In a CEP project, filtering can isolate the channels, customer segments, survey responses, or time periods that match the research question. For example, a GA4 analysis could use `WHERE` to focus on sessions from a campaign's active dates while excluding records with missing campaign names.
+
+## Chapter 3: Aggregate Functions
+
+### Main ideas
+
+Aggregate functions summarize many rows into a smaller set of results. The chapter covered `SUM`, `AVG`, `MIN`, `MAX`, and `COUNT`, as well as arithmetic calculations, aliases, and rounding. Aggregate functions can summarize an entire table or a filtered subset when combined with `WHERE`.
+
+### Important SQL syntax
+
+- `SUM(column_name)` calculates a total.
+- `AVG(column_name)` calculates a mean while ignoring `NULL` values.
+- `MIN(column_name)` and `MAX(column_name)` find the smallest and largest non-`NULL` values.
+- `COUNT(*)` counts rows; `COUNT(column_name)` excludes `NULL` values.
+- `ROUND(number, decimal_places)` controls numeric precision.
+- A negative precision in `ROUND()` rounds to the left of the decimal point, such as `ROUND(value, -3)` for the nearest thousand.
+- Arithmetic can create derived measures, such as `duration / 60.0` to convert minutes to hours.
+- `AS` assigns a meaningful alias to a calculated field.
+
+### When to use it
+
+Aggregation is useful when a business question asks for a total, average, range, minimum, maximum, or count rather than individual records. Rounding makes results easier to interpret and aliases make output columns usable in reports and downstream analysis.
+
+### SQL example
+
+```sql
+SELECT campaign_id,
+       ROUND(SUM(revenue), 2) AS total_revenue,
+       ROUND(AVG(order_value), 2) AS average_order_value,
+       COUNT(DISTINCT customer_id) AS unique_customers
+FROM transactions
+WHERE transaction_date >= '2026-01-01'
+GROUP BY campaign_id;
+```
+
+### Explanation
+
+The query summarizes transactions since January 1, 2026 for each campaign. It calculates total revenue, average order value, and the number of unique customers. The aliases describe the output fields, and `ROUND()` limits the displayed decimal precision for the monetary measures.
+
+### CEP application
+
+These functions support marketing dashboards and customer insight reports by converting transaction-level or event-level data into campaign-level KPIs. The same logic can calculate total spend, average revenue per customer, the number of unique visitors, or the highest-value conversion for each campaign.
+
+## Chapter 4: Sorting and Grouping
+
+### Main ideas
+
+The final chapter combined aggregation with `ORDER BY`, `GROUP BY`, and `HAVING`. `GROUP BY` creates one result group for each distinct category or combination of categories. `ORDER BY` sorts the final result, and `HAVING` filters grouped results after aggregation. The chapter also practiced multi-step queries that filter, summarize, rank, and limit results.
+
+### Important SQL syntax
+
+- `GROUP BY column_name` creates one summary row per distinct value.
+- Multiple grouping columns create groups for each unique combination.
+- `ORDER BY column_name ASC` sorts from low to high; `DESC` sorts from high to low.
+- `HAVING` filters groups based on aggregate results.
+- `WHERE` filters individual rows before grouping; `HAVING` filters groups after aggregation.
+- `LIMIT` keeps only a specified number of final rows.
+
+### When to use it
+
+This pattern is useful for ranking campaigns, identifying top-performing channels, comparing performance across time periods, or finding groups that meet a threshold. It is the natural next step after calculating summary measures because it turns a large summary table into an ordered business answer.
+
+### SQL example
+
+```sql
+SELECT channel,
+       ROUND(AVG(conversion_rate), 4) AS avg_conversion_rate,
+       COUNT(DISTINCT campaign_id) AS campaign_count
+FROM campaign_summary
+WHERE report_year >= 2025
+GROUP BY channel
+HAVING AVG(conversion_rate) > 0.03
+ORDER BY avg_conversion_rate DESC
+LIMIT 5;
+```
+
+### Explanation
+
+The query first keeps records from 2025 onward, then groups them by channel. It retains only channels whose average conversion rate is greater than 3%, sorts those channels from highest to lowest average rate, and returns the top five. The `HAVING` clause is necessary because the condition uses an aggregate value.
+
+### CEP application
+
+For digital marketing analytics, this pattern can identify the highest-performing acquisition channels, compare campaign effectiveness, and prioritize segments for further investigation. It can also be adapted to survey research by grouping responses by segment and retaining only groups with sufficient sample sizes or meaningful average scores.
+
+# Overall Reflection and Series Synthesis
+
+The most useful concepts in Intermediate SQL were aggregate functions, aliases, `GROUP BY`, and `HAVING`. Together, they make it possible to move from individual records to interpretable business metrics. I also found the distinction between `WHERE` and `HAVING` especially important: `WHERE` reduces the input rows before aggregation, whereas `HAVING` evaluates the summarized groups.
+
+The most challenging part was combining several clauses in the correct order. I resolved this by building queries incrementally: first selecting the needed columns, then adding a row filter, then grouping, then applying a group filter, and finally sorting and limiting the results. This approach made it easier to identify whether an error came from the source records, the aggregation, or the final presentation.
+
+This course extended Introduction to SQL by adding more analytical depth to basic selection and filtering. Instead of only retrieving records, I can now calculate descriptive statistics, create derived measures, compare groups, and rank results. These skills transfer directly to BigQuery, where the same query structure can be applied to larger event, transaction, survey, and GA4 datasets.
+
+For digital marketing analytics and the CEP, these techniques can support channel comparison, campaign reporting, customer segmentation, conversion analysis, and survey summaries. I expect to consult the filtering and aggregate-function sections most often when preparing a dataset, and the sorting and grouping section when turning the prepared data into a concise recommendation or dashboard metric.
+
+# Appendix: Publication Links
+
+The report is being maintained in the `Datacamp` folder of the IBM6500-2- repository.
+
+- [GitHub Repository](https://github.com/Min-woo0210/IBM6500-2-)
+- [Published Intermediate SQL Report](https://min-woo0210.github.io/IBM6500-2-/Datacamp/intermediate-sql.html)
+- [Published Portfolio Landing Page](https://min-woo0210.github.io/IBM6500-2-/index.html)
+
